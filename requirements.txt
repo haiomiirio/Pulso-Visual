@@ -1,0 +1,12 @@
+# Dependências do Pulso Visual
+# =============================
+# Instale com: pip install -r requirements.txt
+
+# Interface Gráfica
+PyQt5>=5.15.0
+
+# Motor de Exibição e Controle de Tempo
+pygame>=2.5.0
+
+# Manipulação de Imagens (já incluído com Pygame, mas explicitado)
+Pillow>=10.0.0

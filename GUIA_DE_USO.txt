@@ -1,0 +1,107 @@
+"""
+GUIA DE USO - Pulso Visual
+===========================
+
+INSTALAÇÃO RÁPIDA
+-----------------
+
+1. Instale as dependências:
+   pip install -r requirements.txt
+
+2. Execute o aplicativo:
+   python main.py
+
+
+FLUXO DE TRABALHO
+-----------------
+
+1. CONFIGURAÇÃO
+   - Janela PyQt5 é aberta
+   - Selecione imagens (individualmente ou por pasta)
+   - Configure tempos em milissegundos
+   - Clique em "Iniciar Exibição"
+
+2. EXIBIÇÃO
+   - Tela cheia Pygame é iniciada
+   - Pressione ESPAÇO para começar
+   - Imagens são exibidas conforme configurado
+   - Pressione ESC para sair a qualquer momento
+
+
+PARÂMETROS RECOMENDADOS
+------------------------
+
+Teste Rápido de Atenção:
+- Tempo de exibição: 50-100ms
+- Intervalo: 200-300ms
+
+Estudo de Percepção:
+- Tempo de exibição: 100-200ms
+- Intervalo: 500-1000ms
+
+Treinamento Cognitivo:
+- Tempo de exibição: 80-150ms
+- Intervalo: 400-800ms
+
+
+SOLUÇÃO DE PROBLEMAS
+--------------------
+
+Erro: "PyQt5 não encontrado"
+Solução: pip install PyQt5
+
+Erro: "Pygame não encontrado"
+Solução: pip install pygame
+
+Erro: "Imagem não carrega"
+Formatos suportados: PNG, JPG, JPEG, BMP, GIF
+
+Performance ruim:
+- Reduza o número de imagens
+- Use imagens menores
+- Feche outros programas
+
+
+ATALHOS DE TECLADO
+------------------
+
+Durante a exibição:
+- ESC: Sair imediatamente
+- (Na tela inicial) ESPAÇO: Começar exibição
+
+
+DICAS DE PERFORMANCE
+--------------------
+
+1. Use imagens de tamanho razoável (não exceder 4K)
+2. Feche programas desnecessários durante a exibição
+3. Para máxima precisão, desabilite antivírus temporariamente
+4. Use SSD para carregar imagens mais rapidamente
+5. Desconecte da internet para reduzir interrupções
+
+
+ESTRUTURA DE ARQUIVOS DE IMAGEM
+--------------------------------
+
+Recomendações:
+- Organize imagens em pastas temáticas
+- Use nomes descritivos
+- Mantenha resolução consistente para melhor resultado visual
+
+
+EXPORTANDO RESULTADOS
+----------------------
+
+(Futura implementação)
+O sistema salvará logs em:
+- logs/session_YYYY-MM-DD_HH-MM-SS.csv
+- Incluirá timestamps de cada exibição
+- Dados para análise estatística
+
+
+CONTATO E SUPORTE
+-----------------
+
+Para questões técnicas ou sugestões:
+- GitHub Issues: github.com/seu-usuario/Pulso-Visual/issues
+- Documentação completa: README.md

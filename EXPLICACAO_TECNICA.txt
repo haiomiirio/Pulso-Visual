@@ -1,0 +1,262 @@
+"""
+EXPLICAÇÃO TÉCNICA DETALHADA - Pulso Visual
+============================================
+
+ARQUITETURA DO SISTEMA
+----------------------
+
+O sistema foi projetado com separação clara de responsabilidades:
+
+1. main.py
+   - Ponto de entrada
+   - Gerencia inicialização
+   - Verifica dependências
+
+2. interface/ (PyQt5)
+   - Interface de configuração
+   - Validação de entrada
+   - Gerenciamento de arquivos
+
+3. viewer/ (Pygame)
+   - Motor de exibição
+   - Controle temporal preciso
+   - Rendering otimizado
+
+
+ESCOLHAS TÉCNICAS
+-----------------
+
+### Por que duas bibliotecas? (PyQt5 + Pygame)
+
+Abordagem híbrida oferece o melhor dos dois mundos:
+
+PyQt5:
++ Interface profissional e nativa
++ Widgets complexos (file dialogs, spinboxes)
++ Fácil validação de entrada
++ Boa documentação
+- Overhead para rendering rápido
+- Latência em loops de exibição
+
+Pygame:
++ Controle temporal preciso (pygame.time.wait)
++ Rendering direto ao buffer de vídeo
++ Aceleração por hardware (SDL2)
++ Leve e rápido
+- Interface gráfica limitada
+- Menos widgets prontos
+
+
+### Controle de Tempo: Como funciona?
+
+1. pygame.time.wait(ms)
+   - Suspende execução por X milissegundos
+   - Precisão: ~1-2ms no Windows
+   - Usa Sleep() do sistema operacional
+   - Libera CPU durante espera
+
+2. Alternativa: pygame.time.delay()
+   - Busy-waiting (não libera CPU)
+   - Mais preciso (~0.5ms)
+   - Uso de CPU: 100%
+   - Não recomendado para intervalos longos
+
+Decisão: Usamos wait() como padrão (melhor para a CPU).
+
+
+### Otimizações de Performance
+
+1. Pré-carregamento de Imagens
+   Antes:  Carregar -> Exibir -> Carregar -> Exibir
+   Depois: Carregar todas -> Exibir -> Exibir -> Exibir
+   
+   Benefício: Elimina I/O durante exibição
+   Trade-off: Uso de memória aumentado
+
+2. Redimensionamento Prévio
+   Antes:  Exibir -> Redimensionar -> Exibir -> Redimensionar
+   Depois: Redimensionar todas -> Exibir -> Exibir
+   
+   Benefício: CPU livre durante exibição
+
+3. Conversão de Formato
+   - .convert(): Converte para formato nativo do display
+   - Acelera operações de blit (cópia para tela)
+   - 2-3x mais rápido em alguns casos
+
+4. Hardware Surface
+   - HWSURFACE flag usa memória de vídeo
+   - Aceleração por GPU quando disponível
+   - Rendering mais rápido
+
+5. Double Buffering
+   - DOUBLEBUF flag previne flickering
+   - Imagem é montada em buffer secundário
+   - Swap instantâneo entre buffers
+
+
+PRECISÃO TEMPORAL
+-----------------
+
+Fatores que afetam precisão:
+
+1. Sistema Operacional
+   - Windows: Scheduler ~1ms
+   - Linux: Melhor com kernel RT
+   - macOS: ~2-3ms típico
+
+2. Carga do Sistema
+   - Outros processos competem por CPU
+   - Antivírus pode causar atrasos
+   - Serviços em background
+
+3. Hardware
+   - CPU mais rápida = menor latência
+   - SSD vs HDD (carregamento inicial)
+   - Monitores: taxa de atualização (60Hz = 16.67ms)
+
+Limitação fundamental:
+- Monitor 60Hz atualiza a cada ~16.67ms
+- Tempos < 16ms podem não ser visualmente distintos
+- Para precisão absoluta: monitor 120Hz+ recomendado
+
+
+FLUXO DE DADOS
+--------------
+
+1. Usuário seleciona imagens
+   ↓
+2. ConfigWindow armazena paths em lista
+   ↓
+3. Usuário define tempos (spinboxes)
+   ↓
+4. Clica "Iniciar" -> fecha PyQt
+   ↓
+5. ImageViewer recebe:
+   - Lista de paths
+   - display_time_ms
+   - interval_time_ms
+   ↓
+6. init_pygame():
+   - Detecta resolução
+   - Cria tela fullscreen
+   - Inicializa clock
+   ↓
+7. load_and_prepare_images():
+   - Para cada path:
+     * pygame.image.load()
+     * Redimensiona mantendo proporção
+     * .convert() para formato nativo
+     * Armazena em self.images[]
+   ↓
+8. Loop de exibição:
+   For each image:
+     - Preenche fundo (preto)
+     - Blit imagem centralizada
+     - pygame.display.flip()
+     - pygame.time.wait(display_time_ms)
+     - Tela preta
+     - pygame.time.wait(interval_time_ms)
+     - Check ESC key
+   ↓
+9. Tela final
+   ↓
+10. pygame.quit()
+
+
+POSSÍVEIS MELHORIAS
+-------------------
+
+### Versão Mobile (Android/iOS)
+
+Opção 1: Kivy
+- Framework Python para mobile
+- Performance boa
+- Comunidade ativa
+- Limitação: Precisão temporal menor
+
+Opção 2: BeeWare (Toga + Briefcase)
+- Python nativo em cada plataforma
+- Melhor performance
+- Mais complexo
+
+Opção 3: React Native + Python backend
+- Interface em React Native
+- Backend Python via API
+- Máxima flexibilidade
+
+### Funcionalidades Futuras
+
+1. Logging de Sessão
+   - Timestamp de cada imagem exibida
+   - Tempo real vs. configurado
+   - Exportar para CSV/JSON
+
+2. Modo Aleatório
+   - random.shuffle(images)
+   - Evita efeito de ordem
+
+3. Respostas do Usuário
+   - Capturar teclas durante exibição
+   - Tempo de reação
+   - Análise de acertos/erros
+
+4. Estatísticas
+   - Gráficos de desempenho
+   - Comparação entre sessões
+   - Machine learning para análise
+
+5. API REST
+   - Controle remoto do sistema
+   - Integração com outros softwares
+   - Experimentos remotos
+
+
+TESTES E VALIDAÇÃO
+------------------
+
+Como testar precisão temporal:
+
+1. Usar câmera de alta velocidade (240fps+)
+2. Gravar a tela durante exibição
+3. Analisar frames para verificar tempos
+4. Comparar com tempos configurados
+
+Ferramentas recomendadas:
+- Smartphone em slow-motion
+- Software de análise de vídeo
+- Osciloscópio com fotodiodo (para máxima precisão)
+
+
+REFERÊNCIAS
+-----------
+
+1. Pygame Time Module:
+   https://www.pygame.org/docs/ref/time.html
+
+2. PyQt5 Documentation:
+   https://www.riverbankcomputing.com/static/Docs/PyQt5/
+
+3. SDL2 (base do Pygame):
+   https://www.libsdl.org/
+
+4. Artigos sobre timing em experimentos:
+   - Plant, R. R., & Quinlan, P. T. (2013)
+   "What can reaction time tell us about the accuracy of timing?"
+   
+5. Performance em Python:
+   - "High Performance Python" - Gorelick & Ozsvald
+
+
+CONCLUSÃO
+---------
+
+O Pulso Visual foi projetado com foco em:
+✓ Simplicidade de uso
+✓ Precisão temporal
+✓ Performance otimizada
+✓ Código modular e escalável
+✓ Documentação completa
+
+Ideal para pesquisadores, educadores e desenvolvedores
+que necessitam de controle temporal preciso em apresentações visuais.
