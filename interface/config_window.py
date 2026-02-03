@@ -12,10 +12,11 @@ Escolha técnica:
 
 from PyQt5.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
-    QLabel, QSpinBox, QListWidget, QFileDialog, QGroupBox, QMessageBox
+    QLabel, QSpinBox, QListWidget, QFileDialog, QGroupBox, QMessageBox,
+    QListWidgetItem, QCheckBox
 )
-from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QFont
+from PyQt5.QtCore import Qt, QSize
+from PyQt5.QtGui import QFont, QPixmap, QIcon
 from pathlib import Path
 from typing import List
 import os
@@ -35,6 +36,7 @@ class ConfigWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.image_paths: List[str] = []
+        self.viewer = None  # Armazena o viewer ativo
         self.init_ui()
     
     def init_ui(self):
@@ -60,7 +62,7 @@ class ConfigWindow(QMainWindow):
         title.setAlignment(Qt.AlignCenter)
         main_layout.addWidget(title)
         
-        subtitle = QLabel("Sistema de Exibição de Imagens em Milissegundos")
+        subtitle = QLabel("Mensagens Subliminares em Overlay - Use enquanto trabalha!")
         subtitle.setAlignment(Qt.AlignCenter)
         subtitle.setStyleSheet("color: #666; margin-bottom: 20px;")
         main_layout.addWidget(subtitle)
@@ -140,11 +142,19 @@ class ConfigWindow(QMainWindow):
         btn_clear.setStyleSheet("background-color: #f44336;")
         button_layout.addWidget(btn_clear)
         
+        btn_remove = QPushButton("❌ Remover Selecionada")
+        btn_remove.clicked.connect(self.remove_selected_image)
+        btn_remove.setStyleSheet("background-color: #FF9800;")
+        button_layout.addWidget(btn_remove)
+        
         layout.addLayout(button_layout)
         
-        # Lista de imagens
+        # Lista de imagens com miniaturas
         self.image_list = QListWidget()
-        self.image_list.setMinimumHeight(200)
+        self.image_list.setMinimumHeight(250)
+        self.image_list.setIconSize(QSize(64, 64))  # Tamanho das miniaturas
+        self.image_list.setViewMode(QListWidget.ListMode)
+        self.image_list.setResizeMode(QListWidget.Adjust)
         layout.addWidget(self.image_list)
         
         # Contador de imagens
@@ -173,7 +183,7 @@ class ConfigWindow(QMainWindow):
         self.display_time_spin = QSpinBox()
         self.display_time_spin.setMinimum(1)
         self.display_time_spin.setMaximum(60000)  # 60 segundos máximo
-        self.display_time_spin.setValue(100)  # Padrão: 100ms
+        self.display_time_spin.setValue(20)  # Padrão: 20ms (subliminar)
         self.display_time_spin.setSuffix(" ms")
         self.display_time_spin.setMinimumWidth(150)
         display_layout.addWidget(self.display_time_spin)
@@ -188,7 +198,7 @@ class ConfigWindow(QMainWindow):
         self.interval_time_spin = QSpinBox()
         self.interval_time_spin.setMinimum(0)
         self.interval_time_spin.setMaximum(60000)
-        self.interval_time_spin.setValue(500)  # Padrão: 500ms
+        self.interval_time_spin.setValue(50)  # Padrão: 50ms (rápido)
         self.interval_time_spin.setSuffix(" ms")
         self.interval_time_spin.setMinimumWidth(150)
         interval_layout.addWidget(self.interval_time_spin)
@@ -198,8 +208,8 @@ class ConfigWindow(QMainWindow):
         
         # Informações
         info_label = QLabel(
-            "💡 Dica: Para testes rápidos, use 50-200ms de exibição.\n"
-            "Para estudos de atenção, experimente intervalos variados."
+            "💡 Mensagens Subliminares: 10-30ms (imperceptível)\n"
+            "⚡ Percepção Rápida: 50-100ms | 🧠 Estudo: 200-500ms"
         )
         info_label.setStyleSheet("color: #666; font-size: 11px; margin-top: 10px;")
         info_label.setWordWrap(True)
@@ -209,14 +219,67 @@ class ConfigWindow(QMainWindow):
         parent_layout.addWidget(group)
     
     def _create_start_button(self, parent_layout):
-        """Cria o botão de iniciar a exibição."""
+        """Cria os botões de iniciar a exibição."""
         
-        self.start_button = QPushButton("▶️ Iniciar Exibição")
+        # Container para os botões
+        button_container = QHBoxLayout()
+        
+        # Botão de exibição normal (uma vez)
+        self.start_button = QPushButton("▶️ Iniciar Exibição (1x)")
         self.start_button.setObjectName("startButton")
-        self.start_button.clicked.connect(self.start_display)
-        self.start_button.setEnabled(False)  # Desabilitado até ter imagens
+        self.start_button.clicked.connect(lambda: self.start_display(loop=False))
+        self.start_button.setEnabled(False)
+        button_container.addWidget(self.start_button)
         
-        parent_layout.addWidget(self.start_button)
+        # Botão de exibição em loop
+        self.loop_button = QPushButton("🔄 Iniciar em Loop Infinito")
+        self.loop_button.setObjectName("loopButton")
+        self.loop_button.clicked.connect(lambda: self.start_display(loop=True))
+        self.loop_button.setEnabled(False)
+        self.loop_button.setStyleSheet("""
+            #loopButton {
+                background-color: #9C27B0;
+                color: white;
+                border: none;
+                padding: 15px;
+                border-radius: 4px;
+                font-weight: bold;
+                font-size: 16px;
+            }
+            #loopButton:hover {
+                background-color: #7B1FA2;
+            }
+            #loopButton:disabled {
+                background-color: #cccccc;
+            }
+        """)
+        button_container.addWidget(self.loop_button)
+        
+        parent_layout.addLayout(button_container)
+        
+        # Botão de parar
+        self.stop_button = QPushButton("⏹️ Parar Exibição")
+        self.stop_button.setObjectName("stopButton")
+        self.stop_button.clicked.connect(self.stop_display)
+        self.stop_button.setEnabled(False)
+        self.stop_button.setStyleSheet("""
+            #stopButton {
+                background-color: #f44336;
+                color: white;
+                border: none;
+                padding: 12px;
+                border-radius: 4px;
+                font-weight: bold;
+                font-size: 14px;
+            }
+            #stopButton:hover {
+                background-color: #d32f2f;
+            }
+            #stopButton:disabled {
+                background-color: #cccccc;
+            }
+        """)
+        parent_layout.addWidget(self.stop_button)
     
     def add_images(self):
         """
@@ -236,7 +299,7 @@ class ConfigWindow(QMainWindow):
             for file_path in files:
                 if file_path not in self.image_paths:
                     self.image_paths.append(file_path)
-                    self.image_list.addItem(Path(file_path).name)
+                    self._add_image_to_list(file_path)
             
             self.update_image_count()
     
@@ -264,7 +327,7 @@ class ConfigWindow(QMainWindow):
                     file_str = str(file_path)
                     if file_str not in self.image_paths:
                         self.image_paths.append(file_str)
-                        self.image_list.addItem(file_path.name)
+                        self._add_image_to_list(file_str)
                         added_count += 1
             
             if added_count > 0:
@@ -288,20 +351,65 @@ class ConfigWindow(QMainWindow):
         self.image_list.clear()
         self.update_image_count()
     
+    def _add_image_to_list(self, file_path: str):
+        """Adiciona imagem à lista com miniatura."""
+        try:
+            # Cria item com miniatura
+            item = QListWidgetItem()
+            
+            # Carrega e redimensiona a imagem para miniatura
+            pixmap = QPixmap(file_path)
+            if not pixmap.isNull():
+                thumbnail = pixmap.scaled(64, 64, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                item.setIcon(QIcon(thumbnail))
+            
+            # Define o texto (nome do arquivo)
+            item.setText(Path(file_path).name)
+            item.setToolTip(file_path)  # Caminho completo no tooltip
+            
+            self.image_list.addItem(item)
+        except Exception as e:
+            # Se falhar, adiciona sem miniatura
+            self.image_list.addItem(Path(file_path).name)
+    
+    def remove_selected_image(self):
+        """Remove a imagem selecionada da lista."""
+        current_row = self.image_list.currentRow()
+        
+        if current_row >= 0:
+            # Remove da lista visual
+            self.image_list.takeItem(current_row)
+            
+            # Remove do array de paths
+            del self.image_paths[current_row]
+            
+            self.update_image_count()
+        else:
+            QMessageBox.warning(
+                self,
+                "Nenhuma Seleção",
+                "Por favor, selecione uma imagem da lista para remover."
+            )
+    
     def update_image_count(self):
-        """Atualiza o contador de imagens e habilita/desabilita o botão iniciar."""
+        """Atualiza o contador de imagens e habilita/desabilita os botões iniciar."""
         count = len(self.image_paths)
         
         if count == 0:
             self.image_count_label.setText("Nenhuma imagem selecionada")
             self.start_button.setEnabled(False)
+            self.loop_button.setEnabled(False)
         else:
             self.image_count_label.setText(f"✅ {count} imagem(ns) selecionada(s)")
             self.start_button.setEnabled(True)
+            self.loop_button.setEnabled(True)
     
-    def start_display(self):
+    def start_display(self, loop: bool = False):
         """
         Inicia a exibição das imagens.
+        
+        Args:
+            loop: Se True, repete as imagens infinitamente
         
         Fecha a janela de configuração e lança o visualizador Pygame.
         """
@@ -317,15 +425,31 @@ class ConfigWindow(QMainWindow):
         display_time = self.display_time_spin.value()
         interval_time = self.interval_time_spin.value()
         
-        # Fechar a janela de configuração
-        self.close()
+        # Para o viewer anterior se existir
+        if self.viewer is not None:
+            self.viewer.stop()
+            self.viewer.deleteLater()
+            self.viewer = None
         
-        # Importar e iniciar o visualizador
-        from viewer.image_viewer import ImageViewer
+        # Importar e iniciar o visualizador OVERLAY
+        from viewer.overlay_viewer import OverlayViewer
         
-        viewer = ImageViewer(
+        self.viewer = OverlayViewer(
             image_paths=self.image_paths,
             display_time_ms=display_time,
-            interval_time_ms=interval_time
+            interval_time_ms=interval_time,
+            loop_enabled=loop
         )
-        viewer.run()
+        self.viewer.start()
+        
+        # Atualiza botões
+        self.stop_button.setEnabled(True)
+    
+    def stop_display(self):
+        """Para a exibição atual."""
+        if self.viewer is not None:
+            self.viewer.stop()
+            self.viewer.deleteLater()
+            self.viewer = None
+        
+        self.stop_button.setEnabled(False)

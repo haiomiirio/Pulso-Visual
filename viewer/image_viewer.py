@@ -49,7 +49,7 @@ class ImageViewer:
         images: Lista de imagens pré-carregadas e redimensionadas
     """
     
-    def __init__(self, image_paths: List[str], display_time_ms: int, interval_time_ms: int):
+    def __init__(self, image_paths: List[str], display_time_ms: int, interval_time_ms: int, loop_enabled: bool = False):
         """
         Inicializa o visualizador.
         
@@ -57,10 +57,12 @@ class ImageViewer:
             image_paths: Caminhos das imagens a serem exibidas
             display_time_ms: Tempo de exibição por imagem (milissegundos)
             interval_time_ms: Intervalo entre imagens (milissegundos)
+            loop_enabled: Se True, repete as imagens infinitamente
         """
         self.image_paths = image_paths
         self.display_time_ms = display_time_ms
         self.interval_time_ms = interval_time_ms
+        self.loop_enabled = loop_enabled
         
         self.screen = None
         self.clock = None
@@ -241,30 +243,53 @@ class ImageViewer:
             self._show_start_screen()
             
             # Loop principal de exibição
-            print("▶️  Iniciando exibição...\n")
+            loop_count = 0
             
-            for idx, image in enumerate(self.images, 1):
-                # Verifica se usuário quer sair
-                if self.check_for_exit():
-                    print("\n⏹️  Exibição interrompida pelo usuário")
+            if self.loop_enabled:
+                print("▶️  Iniciando exibição em LOOP INFINITO...")
+                print("   Pressione ESC para sair\n")
+            else:
+                print("▶️  Iniciando exibição...\n")
+            
+            while True:
+                loop_count += 1
+                
+                if self.loop_enabled and loop_count > 1:
+                    print(f"\n🔄 Ciclo {loop_count}...\n")
+                
+                for idx, image in enumerate(self.images, 1):
+                    # Verifica se usuário quer sair
+                    if self.check_for_exit():
+                        print("\n⏹️  Exibição interrompida pelo usuário")
+                        if self.loop_enabled:
+                            print(f"   Total de ciclos completados: {loop_count - 1}")
+                        self._show_end_screen()
+                        return
+                    
+                    # Exibe a imagem
+                    self.display_image(image)
+                    if loop_count == 1 or not self.loop_enabled:
+                        print(f"   🖼️  Imagem {idx}/{len(self.images)} - {self.display_time_ms}ms")
+                    
+                    # Aguarda o tempo de exibição
+                    pygame.time.wait(self.display_time_ms)
+                    
+                    # Verifica novamente antes do intervalo
+                    if self.check_for_exit():
+                        print("\n⏹️  Exibição interrompida pelo usuário")
+                        if self.loop_enabled:
+                            print(f"   Total de ciclos completados: {loop_count - 1}")
+                        self._show_end_screen()
+                        return
+                    
+                    # Intervalo (tela preta)
+                    if self.interval_time_ms > 0:
+                        self.display_blank_screen()
+                        pygame.time.wait(self.interval_time_ms)
+                
+                # Se não está em loop, sai
+                if not self.loop_enabled:
                     break
-                
-                # Exibe a imagem
-                self.display_image(image)
-                print(f"   🖼️  Imagem {idx}/{len(self.images)} - {self.display_time_ms}ms")
-                
-                # Aguarda o tempo de exibição
-                pygame.time.wait(self.display_time_ms)
-                
-                # Verifica novamente antes do intervalo
-                if self.check_for_exit():
-                    print("\n⏹️  Exibição interrompida pelo usuário")
-                    break
-                
-                # Intervalo (tela preta)
-                if self.interval_time_ms > 0:
-                    self.display_blank_screen()
-                    pygame.time.wait(self.interval_time_ms)
             
             # Tela final
             self._show_end_screen()
@@ -305,7 +330,8 @@ class ImageViewer:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT or (event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE):
                     waiting = False
-                    self.cleanup()
+                    pygame.mouse.set_visible(True)
+                    pygame.quit()
                     sys.exit()
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
                     waiting = False
@@ -343,6 +369,10 @@ class ImageViewer:
     
     def cleanup(self):
         """Limpa recursos e finaliza o Pygame."""
-        pygame.mouse.set_visible(True)
-        pygame.quit()
+        try:
+            if pygame.get_init():
+                pygame.mouse.set_visible(True)
+                pygame.quit()
+        except:
+            pass
         print("\n👋 Até logo!")
